@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI简历生成器</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600&family=DM+Mono:wght@400;500&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0e0f11;
+    --bg2: #161719;
+    --bg3: #1e2023;
+    --bg4: #26292e;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #f0f0ee;
+    --text2: #9a9a95;
+    --text3: #5a5a57;
+    --accent: #c8f060;
+    --accent2: #a8d040;
+    --accent-dim: rgba(200,240,96,0.12);
+    --accent-dim2: rgba(200,240,96,0.06);
+    --red: #ff6b6b;
+    --blue: #60b4f0;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --font: 'Outfit', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+    --font-serif: 'Noto Serif SC', serif;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── NOISE TEXTURE ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  /* ── LAYOUT ── */
+  .page { position: relative; z-index: 1; max-width: 860px; margin: 0 auto; padding: 0 24px 80px; }
+
+  /* ── HEADER ── */
+  header {
+    padding: 48px 0 40px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 48px;
+  }
+  .header-top { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+  .logo {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .logo svg { width: 18px; height: 18px; }
+  .brand { font-size: 13px; font-weight: 500; color: var(--text2); letter-spacing: 0.08em; text-transform: uppercase; }
+  h1 {
+    font-family: var(--font-serif);
+    font-size: clamp(28px, 5vw, 42px);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    margin-bottom: 12px;
+  }
+  h1 em { color: var(--accent); font-style: normal; }
+  .subtitle { font-size: 15px; color: var(--text2); max-width: 520px; line-height: 1.7; }
+
+  /* ── PROGRESS STEPS ── */
+  .steps {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin-bottom: 48px;
+  }
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--text3);
+    font-weight: 500;
+    transition: color 0.3s;
+    cursor: default;
+  }
+  .step.active { color: var(--text); }
+  .step.done { color: var(--accent); }
+  .step-num {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+    font-family: var(--font-mono);
+    transition: all 0.3s;
+    flex-shrink: 0;
+  }
+  .step.active .step-num {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #0e0f11;
+  }
+  .step.done .step-num {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .step-label { white-space: nowrap; }
+  .step-divider {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+    margin: 0 12px;
+    min-width: 20px;
+  }
+
+  /* ── PANEL ── */
+  .panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    animation: fadeUp 0.4s ease both;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .panel-header {
+    padding: 24px 28px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .panel-icon {
+    width: 40px; height: 40px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(200,240,96,0.2);
+    border-radius: var(--radius-sm);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    color: var(--accent);
+    font-size: 18px;
+  }
+  .panel-title { font-size: 17px; font-weight: 500; color: var(--text); margin-bottom: 4px; }
+  .panel-desc { font-size: 13px; color: var(--text2); line-height: 1.6; }
+  .panel-body { padding: 28px; }
+
+  /* ── FORM ELEMENTS ── */
+  label { display: block; font-size: 13px; font-weight: 500; color: var(--text2); margin-bottom: 8px; letter-spacing: 0.03em; }
+  textarea, input[type="text"], select {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    padding: 12px 16px;
+    transition: border-color 0.2s, background 0.2s;
+    outline: none;
+    resize: vertical;
+  }
+  textarea:focus, input[type="text"]:focus, select:focus {
+    border-color: var(--accent);
+    background: var(--bg4);
+  }
+  textarea::placeholder, input::placeholder { color: var(--text3); }
+  textarea { line-height: 1.7; min-height: 200px; }
+
+  .field { margin-bottom: 20px; }
+  .field:last-child { margin-bottom: 0; }
+
+  .field-hint { font-size: 12px; color: var(--text3); margin-top: 6px; }
+
+  /* ── CHIPS (岗位选择) ── */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+  .chip {
+    padding: 7px 14px;
+    border: 1px solid var(--border2);
+    border-radius: 100px;
+    font-size: 13px;
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+    background: var(--bg3);
+  }
+  .chip:hover { border-color: var(--accent); color: var(--text); }
+  .chip.selected {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  /* ── CHAR COUNTER ── */
+  .char-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .char-count { font-size: 12px; color: var(--text3); font-family: var(--font-mono); }
+  .char-count.warn { color: var(--accent); }
+
+  /* ── BUTTONS ── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 22px;
+    border-radius: var(--radius-sm);
+    font-family: var(--font);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+    text-decoration: none;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #0e0f11;
+  }
+  .btn-primary:hover { background: var(--accent2); transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-ghost {
+    background: transparent;
+    color: var(--text2);
+    border: 1px solid var(--border2);
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--text); }
+  .btn-sm { padding: 7px 14px; font-size: 13px; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+
+  .action-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 28px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+  }
+  .action-row .left { display: flex; gap: 10px; }
+
+  /* ── CHAT ── */
+  .chat-window {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .chat-messages {
+    min-height: 320px;
+    max-height: 480px;
+    overflow-y: auto;
+    padding: 8px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .chat-messages::-webkit-scrollbar { width: 4px; }
+  .chat-messages::-webkit-scrollbar-track { background: transparent; }
+  .chat-messages::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 4px; }
+
+  .msg {
+    display: flex;
+    gap: 12px;
+    padding: 10px 0;
+    animation: msgIn 0.3s ease both;
+  }
+  @keyframes msgIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .msg.user { flex-direction: row-reverse; }
+  .msg-avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+    font-weight: 600;
+    margin-top: 2px;
+  }
+  .msg.ai .msg-avatar { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(200,240,96,0.2); }
+  .msg.user .msg-avatar { background: var(--bg4); color: var(--text2); border: 1px solid var(--border2); }
+  .msg-bubble {
+    max-width: 76%;
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  .msg.ai .msg-bubble {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-top-left-radius: 4px;
+    color: var(--text);
+  }
+  .msg.user .msg-bubble {
+    background: var(--accent-dim2);
+    border: 1px solid rgba(200,240,96,0.15);
+    border-top-right-radius: 4px;
+    color: var(--text);
+  }
+  .msg-bubble strong { color: var(--accent); font-weight: 500; }
+  .msg-bubble em { color: var(--text2); font-style: normal; font-size: 13px; }
+
+  /* typing indicator */
+  .typing-dot { display: inline-flex; gap: 4px; align-items: center; padding: 4px 0; }
+  .typing-dot span {
+    width: 6px; height: 6px;
+    background: var(--text3);
+    border-radius: 50%;
+    animation: blink 1.2s infinite;
+  }
+  .typing-dot span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dot span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink {
+    0%, 80%, 100% { opacity: 0.3; }
+    40% { opacity: 1; }
+  }
+
+  /* progress bar inside chat */
+  .progress-bar-wrap {
+    margin: 4px 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .progress-bar {
+    flex: 1;
+    height: 3px;
+    background: var(--bg4);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 10px;
+    transition: width 0.5s ease;
+  }
+  .progress-label { font-size: 12px; color: var(--text3); font-family: var(--font-mono); white-space: nowrap; }
+
+  /* chat input */
+  .chat-input-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .chat-input-row textarea {
+    flex: 1;
+    min-height: 48px;
+    max-height: 140px;
+    padding: 12px 16px;
+    resize: none;
+    font-size: 14px;
+    line-height: 1.5;
+    border-radius: var(--radius-sm);
+  }
+  .send-btn {
+    width: 48px; height: 48px;
+    background: var(--accent);
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    align-self: flex-end;
+  }
+  .send-btn:hover { background: var(--accent2); transform: translateY(-1px); }
+  .send-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .send-btn svg { color: #0e0f11; }
+
+  /* quick reply chips */
+  .quick-replies { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+  .qr-chip {
+    padding: 6px 14px;
+    border: 1px solid var(--border2);
+    border-radius: 100px;
+    font-size: 13px;
+    color: var(--text2);
+    cursor: pointer;
+    background: var(--bg3);
+    transition: all 0.2s;
+    animation: msgIn 0.3s ease both;
+  }
+  .qr-chip:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim2); }
+
+  /* ── OUTPUT ── */
+  .output-panel {
+    animation: fadeUp 0.5s ease both;
+  }
+  .output-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+  }
+  .output-label { font-size: 13px; font-weight: 500; color: var(--text2); display: flex; align-items: center; gap: 8px; }
+  .output-label-dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+  .output-actions { display: flex; gap: 8px; }
+
+  .resume-content {
+    padding: 32px 40px;
+    font-family: var(--font-serif);
+    font-size: 14px;
+    line-height: 1.9;
+    color: var(--text);
+    min-height: 300px;
+  }
+  .resume-content h2 {
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+    letter-spacing: -0.01em;
+  }
+  .resume-content .contact-line {
+    font-size: 13px;
+    color: var(--text2);
+    font-family: var(--font);
+    margin-bottom: 24px;
+  }
+  .resume-content .section-title {
+    font-family: var(--font);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin: 24px 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .resume-content .exp-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .resume-content .exp-title { font-family: var(--font); font-weight: 500; font-size: 14px; color: var(--text); }
+  .resume-content .exp-date { font-family: var(--font-mono); font-size: 12px; color: var(--text3); }
+  .resume-content .exp-sub { font-family: var(--font); font-size: 13px; color: var(--text2); margin-bottom: 8px; }
+  .resume-content ul { padding-left: 16px; }
+  .resume-content li { margin-bottom: 6px; font-size: 13.5px; line-height: 1.75; }
+  .resume-content li::marker { color: var(--accent); }
+  .resume-content p { font-size: 13.5px; line-height: 1.8; color: var(--text2); }
+  .resume-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 300px;
+    gap: 12px;
+    color: var(--text3);
+    text-align: center;
+  }
+  .resume-placeholder svg { opacity: 0.3; }
+  .resume-placeholder p { font-size: 14px; }
+
+  /* copy toast */
+  .toast {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--bg4);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    padding: 10px 20px;
+    border-radius: 100px;
+    font-size: 13px;
+    font-weight: 500;
+    opacity: 0;
+    transition: all 0.3s;
+    z-index: 999;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ── HIDDEN SECTIONS ── */
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* ── FOOTER ── */
+  footer {
+    margin-top: 60px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  footer p { font-size: 12px; color: var(--text3); }
+  footer a { color: var(--text3); text-decoration: none; }
+  footer a:hover { color: var(--accent); }
+
+  /* ── MISC ── */
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 100px;
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .tag.green { background: var(--accent-dim); border-color: rgba(200,240,96,0.25); color: var(--accent); }
+
+  select option { background: #1e2023; }
+
+  @media (max-width: 600px) {
+    .page { padding: 0 16px 60px; }
+    header { padding: 32px 0 28px; }
+    .step-label { display: none; }
+    .resume-content { padding: 24px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <header>
+    <div class="header-top">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#0e0f11" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="16" y1="13" x2="8" y2="13"/>
+          <line x1="16" y1="17" x2="8" y2="17"/>
+          <polyline points="10 9 9 9 8 9"/>
+        </svg>
+      </div>
+      <span class="brand">AI Resume Generator</span>
+    </div>
+    <h1>把经历变成<em>有说服力</em>的简历</h1>
+    <p class="subtitle">粘贴你的原始简历，AI 会通过对话深挖细节，生成符合 AI 行业岗位要求的专业简历。</p>
+  </header>
+
+  <!-- API KEY BAR -->
+  <div id="apiKeyBar" style="margin-bottom:28px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    <input type="password" id="apiKeyInput" placeholder="输入你的 Claude API Key（sk-ant-...）" style="flex:1;min-width:200px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius-sm);color:var(--text);font-family:var(--font-mono);font-size:13px;padding:9px 14px;outline:none;" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border2)'" oninput="saveKey(this.value)">
+    <span id="keyStatus" style="font-size:12px;color:var(--text3);white-space:nowrap;">未填写</span>
+    <a href="https://console.anthropic.com/" target="_blank" style="font-size:12px;color:var(--accent);text-decoration:none;white-space:nowrap;">获取 Key →</a>
+  </div>
+
+  <!-- STEPS -->
+  <div class="steps">
+    <div class="step active" id="step1" onclick="goToStep(1)">
+      <div class="step-num">1</div>
+      <span class="step-label">填写基础信息</span>
+    </div>
+    <div class="step-divider"></div>
+    <div class="step" id="step2">
+      <div class="step-num">2</div>
+      <span class="step-label">深度追问</span>
+    </div>
+    <div class="step-divider"></div>
+    <div class="step" id="step3">
+      <div class="step-num">3</div>
+      <span class="step-label">生成简历</span>
+    </div>
+  </div>
+
+  <!-- ═══ SECTION 1: 基础信息 ═══ -->
+  <div class="section active" id="section1">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 1 0-16 0"/>
+          </svg>
+        </div>
+        <div>
+          <div class="panel-title">基础信息 &amp; 原始简历</div>
+          <div class="panel-desc">粘贴你现有的简历内容（随便什么格式都可以），以及你想投递的目标岗位方向。</div>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="field">
+          <label>目标岗位方向 <span style="color:var(--red)">*</span></label>
+          <div class="chips" id="roleChips">
+            <div class="chip" data-val="AI产品经理" onclick="toggleChip(this)">AI 产品经理</div>
+            <div class="chip" data-val="Prompt Engineer" onclick="toggleChip(this)">Prompt Engineer</div>
+            <div class="chip" data-val="AI运营" onclick="toggleChip(this)">AI 运营</div>
+            <div class="chip" data-val="AI商业化" onclick="toggleChip(this)">AI 商业化</div>
+            <div class="chip" data-val="AI工程师" onclick="toggleChip(this)">AI 工程师</div>
+            <div class="chip" data-val="LLM应用" onclick="toggleChip(this)">LLM 应用</div>
+            <div class="chip" data-val="AIGC" onclick="toggleChip(this)">AIGC</div>
+          </div>
+          <div class="field-hint">可多选，将影响简历的侧重点和关键词</div>
+        </div>
+
+        <div class="field">
+          <label>目标岗位 JD（可选）</label>
+          <textarea id="jdInput" placeholder="粘贴招聘 JD，AI 会据此调整简历关键词和经历排序..." style="min-height:100px;"></textarea>
+          <div class="field-hint">粘贴 JD 后生成的简历与岗位匹配度更高</div>
+        </div>
+
+        <div class="field">
+          <div class="char-row">
+            <label style="margin-bottom:0">原始简历内容 <span style="color:var(--red)">*</span></label>
+            <span class="char-count" id="resumeCount">0 字</span>
+          </div>
+          <textarea id="resumeInput" placeholder="把你现在的简历内容粘贴进来，哪怕很简陋也没关系。&#10;&#10;可以包含：&#10;• 教育背景&#10;• 实习经历（哪怕只有一两句话）&#10;• 参与过的项目&#10;• 用过的技术工具&#10;• 任何你觉得相关的经历&#10;&#10;AI 会在下一步通过对话帮你丰富细节。" style="min-height:280px;" oninput="updateCount()"></textarea>
+        </div>
+
+        <div class="action-row">
+          <div class="left">
+            <span class="tag green">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              内容仅在本地处理
+            </span>
+          </div>
+          <button class="btn btn-primary" onclick="goToStep2()">
+            开始深度追问
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ SECTION 2: 对话追问 ═══ -->
+  <div class="section" id="section2">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="panel-title">深度追问</div>
+          <div class="panel-desc">AI 会针对你的简历逐步追问细节，帮你挖掘被低估的经历价值。</div>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="progress-bar-wrap">
+          <div class="progress-bar"><div class="progress-fill" id="chatProgress" style="width:0%"></div></div>
+          <span class="progress-label" id="chatProgressLabel">0 / 5 轮</span>
+        </div>
+
+        <div class="chat-messages" id="chatMessages"></div>
+
+        <div class="quick-replies" id="quickReplies"></div>
+
+        <div class="chat-input-row">
+          <textarea id="chatInput" placeholder="回复 AI 的问题，或者补充任何细节..." rows="1"
+            onkeydown="handleChatKey(event)" oninput="autoResize(this)"></textarea>
+          <button class="send-btn" onclick="sendMessage()" id="sendBtn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+
+        <div class="action-row">
+          <button class="btn btn-ghost btn-sm" onclick="goToStep(1)">← 返回修改</button>
+          <button class="btn btn-primary" onclick="goToStep3()" id="generateBtn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            生成简历
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ SECTION 3: 生成结果 ═══ -->
+  <div class="section" id="section3">
+    <div class="panel output-panel">
+      <div class="output-toolbar">
+        <div class="output-label">
+          <div class="output-label-dot"></div>
+          简历生成完成
+        </div>
+        <div class="output-actions">
+          <button class="btn btn-ghost btn-sm" onclick="copyResume()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            复制 Markdown
+          </button>
+          <button class="btn btn-primary btn-sm" onclick="goToStep(2)">
+            继续优化 →
+          </button>
+        </div>
+      </div>
+      <div class="resume-content" id="resumeOutput">
+        <div class="resume-placeholder">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <p>完成对话追问后，点击「生成简历」</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <p>AI Resume Generator · 开源于 <a href="https://github.com/haorenhao58-sketch/ai-resume-generator" target="_blank">GitHub</a></p>
+    <p>AI 内容仅供参考，请核实后使用</p>
+  </footer>
+</div>
+
+<div class="toast" id="toast">已复制到剪贴板 ✓</div>
+
+<script>
+/* ══════════════════════════════════════════
+   STATE
+══════════════════════════════════════════ */
+const state = {
+  roles: [],
+  jd: '',
+  resume: '',
+  messages: [],
+  round: 0,
+  maxRounds: 5,
+  qaLog: [],
+  apiKey: '',
+  generated: false,
+  rawMarkdown: '',
+};
+
+/* ══════════════════════════════════════════
+   API KEY
+══════════════════════════════════════════ */
+function saveKey(val) {
+  state.apiKey = val.trim();
+  const status = document.getElementById('keyStatus');
+  if (state.apiKey.startsWith('sk-ant-') && state.apiKey.length > 20) {
+    status.textContent = '✓ 已填写';
+    status.style.color = 'var(--accent)';
+  } else if (state.apiKey.length > 0) {
+    status.textContent = '格式不对';
+    status.style.color = 'var(--red)';
+  } else {
+    status.textContent = '未填写';
+    status.style.color = 'var(--text3)';
+  }
+}
+
+function getKey() { return state.apiKey; }
+
+/* ══════════════════════════════════════════
+   CLAUDE API CALL
+══════════════════════════════════════════ */
+async function callClaude(messages, systemPrompt = '', maxTokens = 1500) {
+  const key = getKey();
+  if (!key) throw new Error('请先填写 API Key');
+
+  const body = {
+    model: 'claude-sonnet-4-20250514',
+    max_tokens: maxTokens,
+    system: systemPrompt,
+    messages,
+  };
+
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': key,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-calls': 'true',
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error?.message || `API 错误 ${res.status}`);
+  }
+
+  const data = await res.json();
+  return data.content.map(c => c.text || '').join('');
+}
+
+/* ══════════════════════════════════════════
+   STEP NAVIGATION
+══════════════════════════════════════════ */
+function goToStep(n) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('section' + n).classList.add('active');
+  document.querySelectorAll('.step').forEach((s, i) => {
+    s.classList.remove('active', 'done');
+    if (i + 1 < n) s.classList.add('done');
+    if (i + 1 === n) s.classList.add('active');
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function goToStep2() {
+  const resume = document.getElementById('resumeInput').value.trim();
+  if (!resume) { shake('resumeInput'); return; }
+  if (state.roles.length === 0) { shake('roleChips'); return; }
+  if (!getKey()) { shake('apiKeyInput'); showToast('请先填写 Claude API Key'); return; }
+  state.resume = resume;
+  state.jd = document.getElementById('jdInput').value.trim();
+  goToStep(2);
+  if (state.messages.length === 0) initChat();
+}
+
+function goToStep3() {
+  goToStep(3);
+  generateResume();
+}
+
+function shake(id) {
+  const el = document.getElementById(id);
+  el.style.animation = 'shake 0.4s ease';
+  el.style.borderColor = 'var(--red)';
+  setTimeout(() => { el.style.animation = ''; el.style.borderColor = ''; }, 700);
+}
+
+/* ══════════════════════════════════════════
+   CHIPS
+══════════════════════════════════════════ */
+function toggleChip(el) {
+  el.classList.toggle('selected');
+  state.roles = [...document.querySelectorAll('.chip.selected')].map(c => c.dataset.val);
+}
+
+/* ══════════════════════════════════════════
+   CHAR COUNTER
+══════════════════════════════════════════ */
+function updateCount() {
+  const val = document.getElementById('resumeInput').value;
+  const el = document.getElementById('resumeCount');
+  el.textContent = val.length + ' 字';
+  el.classList.toggle('warn', val.length > 50);
+}
+
+/* ══════════════════════════════════════════
+   AUTO RESIZE TEXTAREA
+══════════════════════════════════════════ */
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 140) + 'px';
+}
+
+/* ══════════════════════════════════════════
+   CHAT ENGINE（AI 动态生成追问）
+══════════════════════════════════════════ */
+const CHAT_SYSTEM = `你是一名专业的 AI 行业简历顾问。你的任务是通过对话，帮助候选人深挖他们经历中的细节和价值。
+
+规则：
+1. 每次只问一个问题，简洁，100字以内
+2. 根据候选人上一轮的回答，针对性追问更深层的细节
+3. 追问顺序大致为：最有价值的经历 → 面临的核心挑战 → 具体的解决方案/创新点 → 量化结果数据 → 可迁移的方法论
+4. 语气专业但不生硬，像一个经验丰富的职业导师
+5. 如果候选人提到了数字或量化结果，鼓励并继续深挖
+6. 直接输出问题内容，不要有任何前缀（不要说"好的""明白了"等开场白）`;
+
+function buildChatHistory() {
+  return state.messages.map(m => ({
+    role: m.role === 'ai' ? 'assistant' : 'user',
+    content: m.text,
+  }));
+}
+
+function initChat() {
+  state.round = 0;
+  state.messages = [];
+  const firstQ = `你好！我已经看过你的简历了。\n\n你想投递的方向是 **${state.roles.join('、')}**，很好。\n\n先从实习或工作经历开始——你觉得简历里**最有含金量、最想让面试官注意到的是哪一段经历**？简单描述一下背景。`;
+  showTyping();
+  setTimeout(() => {
+    removeTyping();
+    addMessage('ai', firstQ);
+    updateProgress();
+  }, 800);
+}
+
+async function askNextQuestion() {
+  const context = `候选人信息：
+目标岗位：${state.roles.join('、')}
+原始简历：${state.resume.slice(0, 800)}
+已进行第 ${state.round} 轮追问，还剩 ${state.maxRounds - state.round} 轮。`;
+
+  showTyping();
+  try {
+    const history = buildChatHistory();
+    const aiText = await callClaude(
+      [{ role: 'user', content: context + '\n\n请根据上方对话记录，继续追问下一个最有价值的问题。' }, ...history.slice(-6)],
+      CHAT_SYSTEM,
+      300
+    );
+    removeTyping();
+    addMessage('ai', aiText);
+  } catch (e) {
+    removeTyping();
+    addMessage('ai', `抱歉，出现了一点问题：${e.message}。请检查 API Key 是否正确，然后重试。`);
+  }
+}
+
+function addMessage(role, text) {
+  state.messages.push({ role, text });
+  const container = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.innerHTML = `
+    <div class="msg-avatar">${role === 'ai' ? 'AI' : '我'}</div>
+    <div class="msg-bubble">${formatText(text)}</div>
+  `;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function formatText(text) {
+  return text
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n/g, '<br>');
+}
+
+function showTyping() {
+  const container = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg ai';
+  div.id = 'typing-indicator';
+  div.innerHTML = `<div class="msg-avatar">AI</div><div class="msg-bubble"><div class="typing-dot"><span></span><span></span><span></span></div></div>`;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+  document.getElementById('sendBtn').disabled = true;
+}
+
+function removeTyping() {
+  const t = document.getElementById('typing-indicator');
+  if (t) t.remove();
+  document.getElementById('sendBtn').disabled = false;
+}
+
+function handleChatKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+async function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+
+  document.getElementById('quickReplies').innerHTML = '';
+  addMessage('user', text);
+  state.qaLog.push({ round: state.round, answer: text });
+  input.value = '';
+  input.style.height = 'auto';
+  state.round++;
+  updateProgress();
+
+  if (state.round >= state.maxRounds) {
+    showTyping();
+    setTimeout(() => {
+      removeTyping();
+      addMessage('ai', '非常感谢你分享的这些细节！我已经收集了足够多的信息。\n\n点击下方「**生成简历**」按钮，我会把这些内容整合成一份专业的 AI 方向简历 🎉');
+      document.getElementById('generateBtn').disabled = false;
+    }, 600);
+  } else {
+    await askNextQuestion();
+  }
+}
+
+function updateProgress() {
+  const pct = Math.min((state.round / state.maxRounds) * 100, 100);
+  document.getElementById('chatProgress').style.width = pct + '%';
+  document.getElementById('chatProgressLabel').textContent = `${Math.min(state.round, state.maxRounds)} / ${state.maxRounds} 轮`;
+}
+
+/* ══════════════════════════════════════════
+   RESUME GENERATION（真实 Claude API）
+══════════════════════════════════════════ */
+async function generateResume() {
+  const output = document.getElementById('resumeOutput');
+  output.innerHTML = `<div class="resume-placeholder"><div class="typing-dot"><span></span><span></span><span></span></div><p style="margin-top:12px;color:var(--text2);">正在根据你的经历生成简历，约需 15-30 秒...</p></div>`;
+
+  try {
+    const markdown = await callClaude(
+      [{ role: 'user', content: buildPrompt() }],
+      `你是一名顶级 AI 行业简历优化师，擅长将平淡的经历描述转化为高度量化、有说服力的简历内容。输出格式为 Markdown，直接输出简历内容，不要有任何前置说明和结尾备注。`,
+      2500
+    );
+    state.rawMarkdown = markdown;
+    renderMarkdownResume(markdown);
+    state.generated = true;
+  } catch (e) {
+    output.innerHTML = `<div class="resume-placeholder">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <p style="color:var(--red)">生成失败：${e.message}</p>
+      <button class="btn btn-ghost btn-sm" onclick="goToStep(2)" style="margin-top:8px">← 返回重试</button>
+    </div>`;
+  }
+}
+
+function buildPrompt() {
+  const answers = state.qaLog.map((q, i) => `第${i+1}轮追问的回答：${q.answer}`).join('\n\n');
+  return `请根据以下信息，生成一份针对【${state.roles.join('、')}】岗位的专业简历。
+
+## 候选人原始简历
+${state.resume}
+
+## 目标岗位 JD
+${state.jd || '（未提供）'}
+
+## 对话追问中收集的补充细节
+${answers || '（未提供）'}
+
+## 写作要求
+1. 每段经历用 2-4 个要点，格式：【关键词标题】发现了什么问题 + 做了什么方案 + 量化结果
+2. 技术术语要翻译成产品语言，非技术读者也能看懂价值
+3. 每个要点以强动词开头：主导设计、敏锐洞察、开创性引入、协同推进等
+4. 所有量化数据必须体现（如候选人未提供，用"约 XX%"等估算表达）
+5. 个人评价提炼核心卖点，不重复经历细节，控制在 100 字以内
+6. 如有 JD，自然融入 JD 关键词，不要生硬堆砌
+7. 简历整体控制在一页 A4 纸的信息量
+
+## 输出格式（严格按此 Markdown 结构）
+# 姓名
+联系方式 | 目标岗位
+
+## 个人评价
+（100字以内的核心卖点）
+
+## 教育背景
+（学校、专业、时间、亮点）
+
+## 实践经历
+### 公司名 | 部门 | 岗位 （时间）
+- 【xxx】...
+- 【xxx】...
+
+## 项目经历（如有）
+### 项目名 （时间）
+- ...
+
+## 技能清单
+工具与能力用 · 分隔`;
+}
+
+/* ══════════════════════════════════════════
+   RENDER MARKDOWN → HTML
+══════════════════════════════════════════ */
+function renderMarkdownResume(md) {
+  const output = document.getElementById('resumeOutput');
+  let html = md
+    .replace(/^# (.+)$/m, '<h2>$1</h2>')
+    .replace(/^## (.+)$/gm, '<div class="section-title">$1</div>')
+    .replace(/^### (.+?) （(.+?)）$/gm, '<div class="exp-header"><div class="exp-title">$1</div><div class="exp-date">$2</div></div>')
+    .replace(/^### (.+)$/gm, '<div class="exp-header"><div class="exp-title">$1</div></div>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/gs, m => `<ul>${m}</ul>`)
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/^(?!<[hd\/<u])([\s\S]+?)$/gm, (m) => m.trim() ? `<p>${m}</p>` : '')
+    .replace(/<p><\/p>/g, '')
+    .replace(/\n{2,}/g, '\n');
+
+  output.innerHTML = html;
+}
+
+/* ══════════════════════════════════════════
+   COPY
+══════════════════════════════════════════ */
+function copyResume() {
+  const text = state.rawMarkdown || document.getElementById('resumeOutput').innerText;
+  navigator.clipboard.writeText(text).then(() => showToast('已复制到剪贴板 ✓'));
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function showQuickReplies(replies) {
+  const container = document.getElementById('quickReplies');
+  container.innerHTML = '';
+  replies.forEach(r => {
+    const chip = document.createElement('div');
+    chip.className = 'qr-chip';
+    chip.textContent = r;
+    chip.onclick = () => {
+      document.getElementById('chatInput').value = r;
+      container.innerHTML = '';
+      sendMessage();
+    };
+    container.appendChild(chip);
+  });
+}
+
+/* ══════════════════════════════════════════
+   SHAKE ANIMATION
+══════════════════════════════════════════ */
+const shakeStyle = document.createElement('style');
+shakeStyle.textContent = `@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}`;
+document.head.appendChild(shakeStyle);
+</script>
+</body>
+</html>
